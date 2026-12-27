@@ -1,0 +1,15 @@
+// How The WallGo runs on Cloudflare. "npm run deploy" builds it and puts it there.
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "wallgo",
+  "main": "server/src/cloudflare.ts",
+  "compatibility_date": "2026-12-17",
+  "send_metrics": false,
+  // The built game. Its headers are in client/public/_headers.
+  "assets": { "directory": "client/dist" },
+  // The online rooms.
+  "durable_objects": { "bindings": [{ "name": "ROOMS", "class_name": "OnlineRooms" }] },
+  "exports": { "OnlineRooms": { "type": "durable-object", "storage": "sqlite" } },
+  // Keeps errors for a few days, to be read in the dashboard.
+  "observability": { "enabled": true }
+}

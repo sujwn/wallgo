@@ -1,4 +1,3 @@
-import { randomBytes, randomInt } from 'node:crypto';
 import {
   applyAction, chooseTurn, createGame, endsTurn, guestName, normaliseRoomId, RECONNECT_SECONDS, ROOM_ID_LENGTH, timeoutActions, TURN_SECONDS,
 } from '../../shared/src/index.ts';
@@ -18,8 +17,16 @@ const BOT_BETWEEN_ACTIONS = 350;
 
 const CHARACTERS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789';
 
+/** A whole number from 0 up to, but not including, `below`, that nobody can predict. */
+const randomInt = (below: number): number => crypto.getRandomValues(new Uint32Array(1))[0]! % below;
+
 type Send = (message: ServerMessage) => void;
 type Timer = ReturnType<typeof setTimeout>;
+
+/** The types of Node.js and Cloudflare only agree on clearing a timer that exists. */
+const stop = (timer: Timer | undefined): void => {
+  if (timer !== undefined) clearTimeout(timer);
+};
 
 interface Person {
   /** The secret way back into the seat. The name is only for show. */
@@ -36,10 +43,34 @@ type Seat = Person | 'bot' | null;
 
 const isPerson = (seat: Seat): seat is Person => seat !== null && seat !== 'bot';
 
+/** To be raised whenever a saved room or the state of a game changes its form, so that nobody trips over old ones. */
+const FORM = 1;
+
+/** All it takes to go on with a room after a restart. */
+export interface SavedRoom {
+  readonly form: number;
+  readonly id: string;
+  readonly size: GridSize;
+  readonly seats: readonly (Pick<Person, 'token' | 'name' | 'at'> | 'bot' | null)[];
+  readonly host: PlayerId;
+  readonly state: GameState | null;
+  readonly game: number;
+  readonly seq: number;
+}
+
+/** Where rooms are written down to survive a restart. */
+export interface Store {
+  readonly load: () => readonly SavedRoom[];
+  readonly save: (room: SavedRoom) => void;
+  readonly remove: (id: string) => void;
+}
+
 interface Options {
   /** The most rooms at any one time. */
   readonly limit?: number;
   readonly randomInt?: (below: number) => number;
+  /** Without one, a restart ends all rooms. */
+  readonly store?: Store;
 }
 
 /** All rooms on this server. */
@@ -48,9 +79,27 @@ export class Rooms {
   private readonly limit: number;
   private readonly randomInt: (below: number) => number;
 
-  constructor({ limit = 5000, randomInt: random = randomInt }: Options = {}) {
+  private readonly store: Store | undefined;
+
+  constructor({ limit = 5000, randomInt: random = randomInt, store }: Options = {}) {
     this.limit = limit;
     this.randomInt = random;
+    this.store = store;
+    this.try(({ load, remove }) => {
+      for (const saved of load()) {
+        if (saved.form === FORM) this.open(saved.id, saved.seats.length as PlayerCount, saved.size).restore(saved);
+        else remove(saved.id);
+      }
+    });
+  }
+
+  /** A game matters more than its backup, so it goes on if there is a problem with the store. */
+  private try(action: (store: Store) => void): void {
+    try {
+      if (this.store) action(this.store);
+    } catch (error) {
+      console.error('The store for the rooms does not work:', error);
+    }
   }
 
   get count(): number {
@@ -68,7 +117,18 @@ export class Rooms {
     do {
       id = Array.from({ length: ROOM_ID_LENGTH }, () => CHARACTERS.at(this.randomInt(CHARACTERS.length))).join('');
     } while (this.rooms.has(id));
-    const room = new Room(id, players, size, this.randomInt, () => this.rooms.delete(id));
+    return this.open(id, players, size);
+  }
+
+  private open(id: string, players: PlayerCount, size: GridSize): Room {
+    const room = new Room(id, players, size, {
+      randomInt: this.randomInt,
+      onChange: (saved) => this.try(({ save }) => save(saved)),
+      onEmpty: () => {
+        this.rooms.delete(id);
+        this.try(({ remove }) => remove(id));
+      },
+    });
     this.rooms.set(id, room);
     return room;
   }
@@ -120,6 +180,8 @@ export class Connection {
         return this.room?.leave(this);
       case 'ping':
         return this.send({ type: 'pong' });
+      case 'pong':
+        return;
     }
   }
 
@@ -133,6 +195,13 @@ export class Connection {
   }
 }
 
+interface RoomOptions {
+  readonly randomInt: (below: number) => number;
+  /** Something happened that a restart must not undo. */
+  readonly onChange: (saved: SavedRoom) => void;
+  readonly onEmpty: () => void;
+}
+
 /**
  * A table: first a lobby, then one game after another. After a game, everyone
  * either asks for a rematch or goes back to the lobby. As soon as one of them is
@@ -143,8 +212,9 @@ class Room {
   /** In the order people came, and from the first game on in turn order. */
   private readonly seats: Seat[];
   private readonly size: GridSize;
-  private readonly randomInt: (below: number) => number;
-  private readonly onEmpty: () => void;
+  private readonly randomInt: RoomOptions['randomInt'];
+  private readonly onChange: RoomOptions['onChange'];
+  private readonly onEmpty: RoomOptions['onEmpty'];
   private host: PlayerId = 0;
 
   private state: GameState | null = null;
@@ -155,13 +225,33 @@ class Room {
   private botTimer: Timer | undefined;
   private idleTimer: Timer | undefined;
 
-  constructor(id: string, players: PlayerCount, size: GridSize, random: (below: number) => number, onEmpty: () => void) {
+  constructor(id: string, players: PlayerCount, size: GridSize, { randomInt: random, onChange, onEmpty }: RoomOptions) {
     this.id = id;
     this.size = size;
     this.randomInt = random;
     this.seats = Array<Seat>(players).fill(null);
+    this.onChange = onChange;
     this.onEmpty = onEmpty;
     this.stayOpen();
+  }
+
+  /** Goes on where a room was before a restart. Everyone is away until they come back, and the turn starts over. */
+  restore({ seats, host, state, game, seq }: SavedRoom): void {
+    seats.forEach((seat, player) => {
+      this.seats[player] = seat === null || seat === 'bot' ? seat : { ...seat, connection: null };
+    });
+    for (const person of this.people) this.waitFor(person);
+    this.host = host;
+    this.state = state;
+    this.game = game;
+    this.seq = seq;
+    if (state) this.startTurn();
+  }
+
+  private saved(): SavedRoom {
+    const { id, size, host, state, game, seq } = this;
+    const seats = this.seats.map((seat) => (isPerson(seat) ? { token: seat.token, name: seat.name, at: seat.at } : seat));
+    return { form: FORM, id, size, seats, host, state, game, seq };
   }
 
   // --- Seats ---
@@ -184,7 +274,7 @@ class Room {
 
   join(connection: Connection, name: string): void {
     const player = this.seats.indexOf(null);
-    const person: Person = { token: randomBytes(16).toString('hex'), name: name || guestName(), at: 'lobby', connection: null };
+    const person: Person = { token: crypto.randomUUID(), name: name || guestName(), at: 'lobby', connection: null };
     this.seats[player] = person;
     this.sit(connection, person);
   }
@@ -206,7 +296,7 @@ class Room {
   }
 
   private sit(connection: Connection, person: Person): void {
-    clearTimeout(person.grace);
+    stop(person.grace);
     person.connection = connection;
     connection.room = this;
     this.stayOpen();
@@ -225,13 +315,17 @@ class Room {
     connection.room = null;
     if (!person) return;
     person.connection = null;
-    person.grace = setTimeout(() => this.giveUp(person), GRACE);
+    this.waitFor(person);
     this.tellSeats();
+  }
+
+  private waitFor(person: Person): void {
+    person.grace = setTimeout(() => this.giveUp(person), GRACE);
   }
 
   /** The seat becomes free again. During a game, a bot plays on instead. */
   private giveUp(person: Person): void {
-    clearTimeout(person.grace);
+    stop(person.grace);
     const playing = this.state !== null && this.state.phase !== 'ended';
     this.seats[this.seats.indexOf(person)] = playing ? 'bot' : null;
     if (this.people.length === 0) return this.close();
@@ -325,8 +419,8 @@ class Room {
   }
 
   private startTurn(): void {
-    clearTimeout(this.turnTimer);
-    clearTimeout(this.botTimer);
+    stop(this.turnTimer);
+    stop(this.botTimer);
     if (this.state!.phase === 'ended') return;
     this.deadline = performance.now() + TURN;
     this.turnTimer = setTimeout(() => {
@@ -337,7 +431,7 @@ class Room {
   }
 
   private letBotPlay(): void {
-    clearTimeout(this.botTimer);
+    stop(this.botTimer);
     if (!this.state || this.state.phase === 'ended' || this.seats[this.state.current] !== 'bot') return;
     const { current } = this.state;
     this.botTimer = setTimeout(() => {
@@ -367,7 +461,9 @@ class Room {
     remaining: this.state!.phase === 'ended' ? 0 : Math.max(0, this.deadline - performance.now()),
   });
 
+  /** Whatever everyone has to know is also worth saving. */
   private tell(message: ServerMessage): void {
+    this.onChange(this.saved());
     for (const seat of this.seats) if (isPerson(seat)) seat.connection?.send(message);
   }
 
@@ -384,7 +480,7 @@ class Room {
   // --- Closing ---
 
   private stayOpen(): void {
-    clearTimeout(this.idleTimer);
+    stop(this.idleTimer);
     this.idleTimer = setTimeout(() => {
       this.tell({ type: 'error', code: 'closed' });
       this.close();
@@ -392,9 +488,9 @@ class Room {
   }
 
   private close(): void {
-    for (const timer of [this.turnTimer, this.botTimer, this.idleTimer]) clearTimeout(timer);
+    for (const timer of [this.turnTimer, this.botTimer, this.idleTimer]) stop(timer);
     for (const seat of this.people) {
-      clearTimeout(seat.grace);
+      stop(seat.grace);
       if (seat.connection) seat.connection.room = null;
     }
     this.onEmpty();

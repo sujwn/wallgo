@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { applyAction, RECONNECT_SECONDS, TURN_SECONDS } from '../../shared/src/index.ts';
 import type { Action, ClientMessage, GameMessage, GridSize, RoomMessage, ServerMessage } from '../../shared/src/index.ts';
 import { IDLE_MINUTES, Rooms } from '../src/rooms.ts';
+import type { SavedRoom, Store } from '../src/rooms.ts';
 
 const TURN = TURN_SECONDS * 1000;
 const GRACE = RECONNECT_SECONDS * 1000;
@@ -59,6 +60,24 @@ function placeAll([host, guest]: [Player, Player]) {
   host.act({ type: 'place', cell: 0 });
   guest.act({ type: 'place', cell: 2 }).act({ type: 'place', cell: 4 });
   host.act({ type: 'place', cell: 6 });
+}
+
+function playToTheEnd([host, guest]: [Player, Player]) {
+  let seed = 3;
+  const random = (n: number) => (seed = (seed * 16807) % 2147483647) % n;
+  while (host.game.state.phase !== 'ended') {
+    const { state } = host.game;
+    const action: Action = state.phase === 'placing' ? { type: 'place', cell: random(49) }
+      : state.phase === 'move' ? { type: 'move', stone: random(state.stones.length), to: random(49) }
+      : { type: 'wall', edge: random(84) };
+    if (applyAction(state, state.current, action).ok) [host, guest][state.current]!.act(action);
+  }
+}
+
+function finished(): [Player, Player] {
+  const table = startGame();
+  playToTheEnd(table);
+  return table;
 }
 
 describe('the lobby', () => {
@@ -287,24 +306,6 @@ describe('losing the connection during a game', () => {
 });
 
 describe('after the game', () => {
-  function playToTheEnd([host, guest]: [Player, Player]) {
-    let seed = 3;
-    const random = (n: number) => (seed = (seed * 16807) % 2147483647) % n;
-    while (host.game.state.phase !== 'ended') {
-      const { state } = host.game;
-      const action: Action = state.phase === 'placing' ? { type: 'place', cell: random(49) }
-        : state.phase === 'move' ? { type: 'move', stone: random(state.stones.length), to: random(49) }
-        : { type: 'wall', edge: random(84) };
-      if (applyAction(state, state.current, action).ok) [host, guest][state.current]!.act(action);
-    }
-  }
-
-  function finished(): [Player, Player] {
-    const table = startGame();
-    playToTheEnd(table);
-    return table;
-  }
-
   test('a rematch starts in the same room once everyone has agreed, whoever is first', () => {
     const [host, guest] = finished();
     expect(guest.game.state.result).not.toBeNull();
@@ -442,5 +443,126 @@ describe('cleaning up', () => {
     const [a, b] = [create(), create()];
     expect(a.seat.room).toBe('BBBBBB');
     expect(b.seat.room).toBe('CCCCCC');
+  });
+});
+
+describe('a restart of the server', () => {
+  /** What is written down, as text, so that nothing of the old server can live on in it. */
+  let kept: Map<string, string>;
+  let store: Store;
+  beforeEach(() => {
+    kept = new Map();
+    store = {
+      load: () => [...kept.values()].map((text) => JSON.parse(text) as SavedRoom),
+      save: (room) => void kept.set(room.id, JSON.stringify(room)),
+      remove: (id) => void kept.delete(id),
+    };
+    rooms = new Rooms({ randomInt: inOrder, store });
+  });
+  /** The old server is gone with all its timers and connections, and a new one takes over. */
+  const restart = () => {
+    vi.clearAllTimers();
+    rooms = new Rooms({ randomInt: inOrder, store });
+  };
+
+  test('does not end a game: both come back to their seats and play on', () => {
+    const table = startGame();
+    placeAll(table);
+    const before = table[0].game;
+    restart();
+    const [host, guest] = table.map(rejoin) as [Player, Player];
+    for (const [i, player] of [host, guest].entries()) {
+      expect(player.seat).toEqual(table[i]!.seat);
+      expect(player.game).toMatchObject({ game: before.game, seq: before.seq, state: before.state, remaining: TURN });
+    }
+    expect(host.room).toMatchObject({ seats: ['person', 'person'], names: ['Ann', 'Ben'], host: 0 });
+    const { cell } = host.game.state.stones[0]!;
+    host.act({ type: 'move', stone: 0, to: cell });
+    expect(guest.game).toMatchObject({ seq: before.seq + 1, state: { phase: 'wall' } });
+  });
+
+  test('in the middle of a turn keeps the move that was made', () => {
+    const table = startGame();
+    placeAll(table);
+    table[0].act({ type: 'move', stone: 0, to: table[0].game.state.stones[0]!.cell });
+    restart();
+    expect(rejoin(table[0]).game.state).toMatchObject({ phase: 'wall', current: 0 });
+  });
+
+  test('keeps the lobby, too, and the host can start', () => {
+    const [host, guest] = [create(2, 13), new Player()];
+    guest.send({ type: 'join', room: host.seat.room, name: 'Ben' });
+    restart();
+    const back = [host, guest].map(rejoin) as [Player, Player];
+    expect(back[0].room).toMatchObject({ size: 13, seats: ['person', 'person'], at: ['lobby', 'lobby'] });
+    back[0].send({ type: 'start' });
+    expect(back[1].game.state).toMatchObject({ size: 13, phase: 'placing' });
+  });
+
+  test('keeps the result and who wants a rematch', () => {
+    const table = finished();
+    table[0].send({ type: 'rematch' });
+    restart();
+    const [host, guest] = table.map(rejoin) as [Player, Player];
+    expect(host.room.at).toEqual(['rematch', 'table']);
+    expect(host.game.state.phase).toBe('ended');
+    guest.send({ type: 'rematch' });
+    expect(host.game).toMatchObject({ game: table[0].game.game + 1, state: { phase: 'placing' } });
+  });
+
+  test('gives everyone a minute to return, then a bot plays for whoever does not', () => {
+    const table = startGame();
+    restart();
+    const host = rejoin(table[0]);
+    expect(host.room.seats).toEqual(['person', 'away']);
+    vi.advanceTimersByTime(GRACE);
+    expect(host.room.seats).toEqual(['person', 'bot']);
+  });
+
+  test('does not stop a bot that was about to play', () => {
+    const [host, guest] = startGame();
+    guest.send({ type: 'leave' });
+    host.act({ type: 'place', cell: 0 });
+    expect(host.game.state).toMatchObject({ current: 1, placed: 1 });
+    restart();
+    const back = rejoin(host);
+    vi.advanceTimersByTime(5000);
+    expect(back.game.state).toMatchObject({ current: 0, placed: 3 });
+  });
+
+  test('clears away rooms that nobody returns to, and nothing stays of a closed one', () => {
+    startGame();
+    const host = create();
+    expect(kept.size).toBe(2);
+    host.send({ type: 'leave' });
+    expect(kept.size).toBe(1);
+    restart();
+    expect(rooms.count).toBe(1);
+    vi.advanceTimersByTime(GRACE);
+    expect([rooms.count, kept.size]).toEqual([0, 0]);
+  });
+
+  test('ignores and removes rooms saved in another form, by an older version', () => {
+    const [host] = startGame();
+    const id = host.seat.room;
+    kept.set(id, JSON.stringify({ ...JSON.parse(kept.get(id)!), form: 0 }));
+    restart();
+    expect(rejoin(host).error).toBe('expired');
+    expect(kept.size).toBe(0);
+  });
+
+  test('is all that is lost when saving fails: the game itself goes on', () => {
+    const complaint = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const fail = () => { throw new Error('no space left'); };
+    store = { load: fail, save: fail, remove: fail };
+    restart();
+    const [host, guest] = startGame();
+    host.act({ type: 'place', cell: 0 });
+    expect(guest.game.state.placed).toBe(1);
+    host.send({ type: 'leave' });
+    guest.send({ type: 'leave' });
+    expect(rooms.count).toBe(0);
+    expect(complaint).toHaveBeenCalled();
+    complaint.mockRestore();
   });
 });

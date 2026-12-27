@@ -145,7 +145,10 @@ export class OnlineSession {
     });
     socket.addEventListener('message', ({ data }) => {
       this.answered = true;
-      if (this.socket === socket) this.receive(JSON.parse(String(data)) as ServerMessage);
+      if (this.socket !== socket) return;
+      const message = JSON.parse(String(data)) as ServerMessage;
+      if (message.type === 'ping') socket.send(JSON.stringify({ type: 'pong' } satisfies ClientMessage));
+      else this.receive(message);
     });
     // An error is always followed by a close.
     socket.addEventListener('close', () => this.lose(socket));
@@ -180,7 +183,7 @@ export class OnlineSession {
     this.retry = setTimeout(() => this.connect(), RETRY_AFTER[Math.min(this.tries++, RETRY_AFTER.length - 1)]);
   }
 
-  private receive(message: ServerMessage): void {
+  private receive(message: Exclude<ServerMessage, { type: 'ping' }>): void {
     switch (message.type) {
       case 'joined': {
         const { room, token, seat } = message;

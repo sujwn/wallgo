@@ -1,0 +1,6 @@
+{
+  // Cloudflare has its own set of built-in types, which does not go together with that of Node.js.
+  "extends": "../tsconfig.base.json",
+  "compilerOptions": { "lib": ["ES2023"], "types": ["@cloudflare/workers-types"] },
+  "files": ["src/cloudflare.ts"]
+}

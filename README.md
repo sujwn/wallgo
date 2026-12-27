@@ -42,15 +42,15 @@ The browser draws the game, and the same rules run on both sides: in the browser
 |---|---|
 | `shared/` | The rules, the bots and the online messages. Plain TypeScript without any browser code, used by both sides |
 | `client/` | The board, the interface, sound and translations. Bots think in a Web Worker |
-| `server/` | Rooms, turn timers and reconnecting. It checks every move, so a changed client cannot cheat |
+| `server/` | Rooms, turn timers and reconnecting. It checks every move, so a changed client cannot cheat. Runs on Cloudflare or with Node.js |
 | `scripts/` | Tools for checking and measuring |
 | `assets/` | The original font files, the logo and the picture above. The game itself uses what is in `client/public/` |
 
-There is no database. Settings and the display name stay in the player's browser, and rooms disappear after 30 idle minutes.
+There is no database. Settings and the display name stay in the player's browser, and rooms disappear after 30 idle minutes. On Cloudflare, rooms are also saved until then, so online games survive a restart.
 
 ### Run it
 
-You need [Node.js](https://nodejs.org) 22.18 or newer.
+You need [Node.js](https://nodejs.org) 22.19 or newer.
 
 ```sh
 git clone https://github.com/sujwn/wallgo.git
@@ -70,6 +70,7 @@ To try it on a phone in the same network, run `npm run dev -- --host` and open t
 | `npm test` | Runs all unit tests |
 | `npm run typecheck` | Checks the types |
 | `npm run screenshots` | Plays the game in a real browser at five screen sizes, checks layout and accessibility, and saves pictures in `screenshots/`. Needs Chrome or Edge |
+| `npm run deploy` | Builds the game and puts it on Cloudflare |
 | `npm run arena -- hard,medium 40` | Lets bots play each other, here 40 games, to compare their strength |
 | `npm run fonts` | Rebuilds the font files. Needed after adding text with new characters; a test tells you when |
 
@@ -80,7 +81,7 @@ To try it on a phone in the same network, run `npm run dev -- --host` and open t
 | Language | [TypeScript](https://www.typescriptlang.org), in strict mode |
 | Board | [Three.js](https://threejs.org) |
 | Interface | HTML and CSS, without a framework |
-| Online rooms | [Node.js](https://nodejs.org) and WebSockets with [ws](https://github.com/websockets/ws) |
+| Online rooms | WebSockets, on [Cloudflare Workers](https://workers.cloudflare.com) with Durable Objects, or on [Node.js](https://nodejs.org) with [ws](https://github.com/websockets/ws) |
 | Build | [Vite](https://vite.dev) |
 | Tests | [Vitest](https://vitest.dev), [Playwright](https://playwright.dev) and [axe-core](https://github.com/dequelabs/axe-core) |
 

@@ -3,14 +3,12 @@ import type { Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { afterEach, beforeEach, describe, expect, test } from 'vitest';
 import { WebSocket as RawSocket } from 'ws';
-import { freeEdges, legalDestinations, SOCKET_PATH } from '../../shared/src/index.ts';
-import type { Action, GameState } from '../../shared/src/index.ts';
-import type { Update } from '../../client/src/game/game.ts';
+import { SOCKET_PATH } from '../../shared/src/index.ts';
 import { OnlineSession } from '../../client/src/online/session.ts';
-import type { Memory, Problem, SessionEvents } from '../../client/src/online/session.ts';
-import type { OnlineGame } from '../../client/src/online/onlineGame.ts';
+import type { SessionEvents } from '../../client/src/online/session.ts';
 import type { Rooms } from '../src/rooms.ts';
 import { serveRooms } from '../src/sockets.ts';
+import { playRandomly, Player, table, until } from './players.ts';
 
 // These tests run the real server and the browser's real connection code, over a real network socket.
 let http: Server;
@@ -37,84 +35,12 @@ beforeEach(async () => {
 });
 afterEach(shut);
 
-class Player {
-  session!: OnlineSession;
-  readonly memory: Memory;
-  readonly updates: Update[] = [];
-  problem: Problem | null = null;
-  onTurn: ((game: OnlineGame) => void) | null = null;
-
-  constructor(begin: (events: SessionEvents, memory: Memory) => OnlineSession | null, kept = new Map<string, string>()) {
-    this.memory = {
-      getItem: (key) => kept.get(key) ?? null, setItem: (key, value) => kept.set(key, value), removeItem: (key) => kept.delete(key),
-    };
-    this.session = begin({
-      onRoom: () => {},
-      onConnection: () => {},
-      onProblem: (problem) => (this.problem = problem),
-      onGame: (game) => {
-        game.onUpdate((update) => {
-          this.updates.push(update);
-          setTimeout(() => this.onTurn?.(game));
-        });
-        setTimeout(() => this.onTurn?.(game));
-      },
-    }, this.memory)!;
-    players.push(this);
-  }
-  get state(): GameState { return this.session.game!.state; }
-}
-
-const until = async (condition: () => unknown, what: string) => {
-  const end = Date.now() + 5000;
-  while (!condition()) {
-    if (Date.now() > end) throw new Error(`Timed out waiting: ${what}`);
-    await new Promise((done) => setTimeout(done, 2));
-  }
-};
-
-/** Everyone in a running game, in the turn order that was drawn. */
-async function table(size: 2 | 3): Promise<Player[]> {
-  const host = new Player((events, memory) => OnlineSession.create(url, memory, events, size, 7, 'Ann'));
-  await until(() => host.session.connected, 'the room');
-  for (let seat = 1; seat < size; seat++) {
-    const guest = new Player((events, memory) => OnlineSession.join(url, memory, events, host.session.room, 'Ben'));
-    await until(() => guest.session.connected, `guest ${seat}`);
-  }
-  await until(() => host.session.view?.seats.every((seat) => seat === 'person'), 'a full table');
-  host.session.start();
-  await until(() => players.every(({ session }) => session.game), 'the start');
-  return players.sort((a, b) => a.session.seat - b.session.seat);
-}
-
-let seed = 11;
-const random = (n: number) => (seed = (seed * 16807) % 2147483647) % n;
-const pick = <T>(options: readonly T[]): T => options[random(options.length)]!;
-
-/** Plays one legal action at random, as soon as it is this player's turn. */
-function playRandomly(player: Player) {
-  player.onTurn = (game) => {
-    const { state } = game;
-    if (state.current !== player.session.seat || state.phase === 'ended') return;
-    const action = ((): Action => {
-      if (state.phase === 'placing') {
-        return { type: 'place', cell: pick(Array.from({ length: 49 }, (_, i) => i).filter((c) => !state.stones.some(({ cell }) => cell === c))) };
-      }
-      if (state.phase === 'wall') return { type: 'wall', edge: pick(freeEdges(state, state.stones[state.moved!.stone]!.cell)) };
-      const stone = pick(state.stones.flatMap(({ owner }, id) => (owner === state.current && legalDestinations(state, id).length ? [id] : [])));
-      return { type: 'move', stone, to: pick(legalDestinations(state, stone)) };
-    })();
-    expect(game.dispatch(action)).toBe(true);
-  };
-  player.onTurn(player.session.game!);
-}
-
 describe('playing online', () => {
   test('two clients play a full game and a rematch, and agree on every position', async () => {
     // These two play faster than people ever could, which would count as a flood.
     await shut();
     await listen(Infinity);
-    const [host, guest] = await table(2) as [Player, Player];
+    const [host, guest] = await table(url, 2, players) as [Player, Player];
     players.forEach(playRandomly);
     await until(() => players.every(({ state }) => state.phase === 'ended'), 'the end');
     expect(host.state).toEqual(guest.state);
@@ -133,7 +59,7 @@ describe('playing online', () => {
   test('after a game, everyone can go back to the lobby and play again from there', async () => {
     await shut();
     await listen(Infinity);
-    const [host, guest] = (await table(2)).sort((a, b) => Number(b.session.isHost) - Number(a.session.isHost)) as [Player, Player];
+    const [host, guest] = (await table(url, 2, players)).sort((a, b) => Number(b.session.isHost) - Number(a.session.isHost)) as [Player, Player];
     players.forEach(playRandomly);
     await until(() => players.every(({ state }) => state.phase === 'ended'), 'the end');
     for (const player of players) player.onTurn = null;
@@ -148,7 +74,7 @@ describe('playing online', () => {
   }, 20_000);
 
   test('a dropped connection comes back by itself and the game goes on', async () => {
-    const [host, guest] = await table(2) as [Player, Player];
+    const [host, guest] = await table(url, 2, players) as [Player, Player];
     host.session.game!.dispatch({ type: 'place', cell: 0 });
     await until(() => guest.state.placed === 1, 'the first stone');
     (guest.session as unknown as { socket: WebSocket }).socket.close();
@@ -160,11 +86,12 @@ describe('playing online', () => {
   });
 
   test('reloading the page leads back to the same seat', async () => {
-    const [host, guest] = await table(2) as [Player, Player];
+    const [host, guest] = await table(url, 2, players) as [Player, Player];
     host.session.game!.dispatch({ type: 'place', cell: 0 });
     await until(() => guest.state.placed === 1, 'the first stone');
     const kept = new Map([['wallgo.room', guest.memory.getItem('wallgo.room')!]]);
     const reloaded = new Player((events, memory) => OnlineSession.resume(url, memory, events), kept);
+    players.push(reloaded);
     await until(() => reloaded.session.game, 'the game');
     expect(reloaded.session.seat).toBe(1);
     expect(reloaded.state).toEqual(host.state);
@@ -172,7 +99,7 @@ describe('playing online', () => {
   });
 
   test('with three players, one who leaves is replaced by a bot and the others finish', async () => {
-    const [host, second, third] = await table(3) as [Player, Player, Player];
+    const [host, second, third] = await table(url, 3, players) as [Player, Player, Player];
     third.session.leave();
     await until(() => host.session.view!.seats[2] === 'bot', 'the bot');
     host.session.game!.dispatch({ type: 'place', cell: 0 });
@@ -184,6 +111,7 @@ describe('playing online', () => {
 
   test('joining a room that does not exist says so, and nothing is remembered', async () => {
     const lost = new Player((events, memory) => OnlineSession.join(url, memory, events, 'ZZZZZZ', 'Ben'));
+    players.push(lost);
     await until(() => lost.problem, 'the answer');
     expect(lost.problem).toBe('notFound');
     expect(lost.memory.getItem('wallgo.room')).toBeNull();
@@ -216,7 +144,7 @@ describe('unfriendly visitors', () => {
     const big = await raw();
     big.send('x'.repeat(5000));
     await closed(big);
-    await table(2);
+    await table(url, 2, players);
     expect(rooms.count).toBeGreaterThan(0);
   });
 });

@@ -34,7 +34,9 @@ export type ClientMessage =
   /** `seq` is the position the player was looking at; see the game message. */
   | { readonly type: 'act'; readonly seq: number; readonly action: Action }
   | { readonly type: 'leave' }
-  | { readonly type: 'ping' };
+  /** Both sides ask for a sign of life, and answer with a pong. */
+  | { readonly type: 'ping' }
+  | { readonly type: 'pong' };
 
 export interface RoomMessage {
   readonly type: 'room';
@@ -81,6 +83,7 @@ export type ServerMessage =
   | { readonly type: 'order'; readonly seat: PlayerId; readonly room: RoomMessage }
   | GameMessage
   | { readonly type: 'error'; readonly code: OnlineError }
+  | { readonly type: 'ping' }
   | { readonly type: 'pong' };
 
 type Fields = Readonly<Record<string, unknown>>;
@@ -113,6 +116,7 @@ export function readClientMessage(text: string): ClientMessage | null {
     case 'lobby':
     case 'leave':
     case 'ping':
+    case 'pong':
       return { type };
     default:
       return null;
