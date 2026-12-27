@@ -1,0 +1,192 @@
+/* Every colour, size and duration in the game. The 3D board reads these too. */
+:root {
+  --ink: #1e2430;
+  --paper: #edeae3;
+
+  --background: var(--ink);
+  --panel: #2a3140;
+  --text: var(--paper);
+  --text-quiet: #a9afbb;
+  --line: #4a5264;
+  --focus: var(--paper);
+  /* Behind white text, for what cannot be taken back. */
+  --danger: #c8372d;
+
+  --font: 'WallGo Sans', system-ui, sans-serif;
+  --weight-text: 500;
+  --weight-strong: 700;
+  --text-14: 0.875rem;
+  --text-16: 1rem;
+  --text-20: 1.25rem;
+  --text-28: 1.75rem;
+  --text-40: 2.5rem;
+  --leading-tight: 1.2;
+  --leading-text: 1.45;
+
+  --space-4: 0.25rem;
+  --space-8: 0.5rem;
+  --space-12: 0.75rem;
+  --space-16: 1rem;
+  --space-24: 1.5rem;
+  --space-32: 2rem;
+  --space-48: 3rem;
+
+  --radius: 2px;
+  --stroke: 2px;
+  --focus-stroke: 3px;
+  --target: 48px;
+  --side-width: 20rem;
+  --dialog-width: 34rem;
+
+  --motion-step: 140ms;
+  --motion-slam: 180ms;
+  --motion-nudge: 160ms;
+  --motion-fill: 40ms;
+}
+
+/*
+ * The board styles. Set on the page, a style is for the real board; set on any
+ * other element, it shows there what the style looks like. The player colours are
+ * part of it, as they have to stand out from the board.
+ */
+:root,
+[data-board='classic'] {
+  --player-1: #d5453b;
+  --player-2: #2f6fde;
+  --player-3: #2e9e6b;
+  --player-4: #e3b23c;
+
+  --finish: wood;
+  --tile: #c9975b;
+  --groove: #6e4b2a;
+  --rim: var(--tile);
+  --label: var(--ink);
+  /* The outline of the pieces, only with high contrast, and its width in cells. */
+  --edge: var(--ink);
+  --dot: var(--ink);
+  --outline: 0;
+  /* How much of a player's colour is in a captured cell, over which colour, and in a cell they could move to. */
+  --held-on: var(--ink);
+  --held-share: 76%;
+  --reach-share: 43%;
+  --pale: var(--paper);
+  --halo: var(--paper);
+}
+
+/* The classic board in polished lacquer. */
+[data-board='glossy'] {
+  --player-1: #f2473f;
+  --player-2: #3b82f6;
+  --player-3: #22b07d;
+  --player-4: #f5b82e;
+
+  --finish: glossy;
+  --tile: #562c21;
+  --groove: #1b0d0a;
+  --rim: var(--tile);
+  --label: #e6cfc2;
+  --held-on: var(--groove);
+  --held-share: 72%;
+  --reach-share: 60%;
+}
+
+/* From the logo. */
+[data-board='basic'] {
+  --player-1: #fb646c;
+  --player-2: #93b7f8;
+  --player-3: #6fcf9f;
+  --player-4: #f8c75c;
+
+  --finish: basic;
+  --tile: #fff8f1;
+  --groove: #211f26;
+  --rim: #211f26;
+  --label: #d9cdc5;
+  --edge: #211f26;
+  --dot: var(--edge);
+  --outline: 0;
+  --held-on: var(--tile);
+  --held-share: 78%;
+  --reach-share: 36%;
+  --pale: var(--tile);
+}
+
+/* A screen: a border round every tile (groove), a frame round them all (rim), and no outlines. */
+[data-board='white'] {
+  --player-1: #e23d32;
+  --player-2: #2563eb;
+  --player-3: #0f9560;
+  --player-4: #d98000;
+
+  --finish: display;
+  --tile: #ffffff;
+  --groove: #c3cad5;
+  --rim: #e6eaf0;
+  --label: #5f6979;
+  --edge: var(--ink);
+  --dot: var(--tile);
+  --outline: 0;
+  --held-on: var(--tile);
+  --held-share: 20%;
+  --reach-share: 34%;
+  --pale: var(--tile);
+}
+
+[data-board='black'] {
+  --player-1: #ff5d52;
+  --player-2: #4c8bff;
+  --player-3: #30c78b;
+  --player-4: #ffc742;
+
+  --finish: display;
+  --tile: #0b0d11;
+  --groove: #343b49;
+  --rim: #171a21;
+  --label: #8a93a3;
+  --edge: var(--paper);
+  --dot: var(--tile);
+  --outline: 0;
+  --held-on: var(--tile);
+  --held-share: 28%;
+  --reach-share: 44%;
+  --pale: var(--tile);
+}
+
+:root[data-theme='light'] {
+  --background: #d8d6cf;
+  --panel: var(--paper);
+  --text: var(--ink);
+  --text-quiet: #50555f;
+  --line: #a5a399;
+  --focus: var(--ink);
+}
+
+:root[data-motion='reduced'] {
+  --motion-step: 0ms;
+  --motion-slam: 0ms;
+  --motion-nudge: 0ms;
+  --motion-fill: 0ms;
+}
+
+/* Told apart by lightness as well as hue, for every kind of colour blindness, and always with an outline. */
+:root[data-contrast='high'],
+:root[data-contrast='high'] [data-board] {
+  --player-1: #e8452c;
+  --player-2: #5ab4ff;
+  --player-3: #ffffff;
+  --player-4: #ffc400;
+  --outline: 0.036;
+}
+
+/* White cells would not show on a light board. */
+:root[data-contrast='high'][data-board='basic'],
+:root[data-contrast='high'] [data-board='basic'] {
+  --player-3: #b9c1ce;
+}
+:root[data-contrast='high'][data-board='white'],
+:root[data-contrast='high'] [data-board='white'] {
+  --player-3: #b9c1ce;
+  --dot: var(--ink);
+  --held-share: 45%;
+  --reach-share: 80%;
+}

@@ -1,0 +1,159 @@
+/*
+ * Cut-down copies of Sunghyun Sans and, for Korean letters only, Pretendard (see
+ * scripts/fonts.mjs). A browser fetches the Korean ones when there is Korean to show.
+ */
+@font-face {
+  font-family: 'WallGo Sans';
+  src: url('/fonts/sunghyun-500.woff2') format('woff2');
+  font-weight: 500;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'WallGo Sans';
+  src: url('/fonts/sunghyun-700.woff2') format('woff2');
+  font-weight: 700;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'WallGo Sans';
+  src: url('/fonts/pretendard-korean-500.woff2') format('woff2');
+  font-weight: 500;
+  font-display: swap;
+  unicode-range: U+1100-11FF, U+3130-318F, U+A960-A97F, U+AC00-D7FF;
+}
+@font-face {
+  font-family: 'WallGo Sans';
+  src: url('/fonts/pretendard-korean-700.woff2') format('woff2');
+  font-weight: 700;
+  font-display: swap;
+  unicode-range: U+1100-11FF, U+3130-318F, U+A960-A97F, U+AC00-D7FF;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+body,
+h1,
+h2,
+h3,
+p,
+ol,
+ul,
+dl,
+dd,
+table {
+  margin: 0;
+  padding: 0;
+}
+
+[hidden] {
+  display: none !important;
+}
+
+body {
+  background: var(--background);
+  color: var(--text);
+  font: var(--weight-text) var(--text-16) / var(--leading-text) var(--font);
+  -webkit-font-smoothing: antialiased;
+  overflow-wrap: break-word;
+  /* Phones would enlarge some of the text when turned on their side. */
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+  /* A swipe must not pull the page down and reload a running game. */
+  overscroll-behavior: none;
+}
+
+:lang(ko) {
+  word-break: keep-all;
+}
+
+ol,
+ul {
+  list-style: none;
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+#app {
+  height: 100dvh;
+  overflow: hidden;
+}
+
+:focus-visible {
+  outline: var(--focus-stroke) solid var(--focus);
+  outline-offset: var(--focus-stroke);
+}
+
+.button {
+  min-height: var(--target);
+  padding: var(--space-8) var(--space-16);
+  border: var(--stroke) solid var(--line);
+  border-radius: var(--radius);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-weight: var(--weight-strong);
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.button.primary {
+  border-color: var(--text);
+  background: var(--text);
+  color: var(--background);
+}
+
+.button.danger {
+  border-color: var(--danger);
+  background: var(--danger);
+  color: white;
+}
+
+.button:active:not(:disabled) {
+  translate: 0 1px;
+}
+
+.button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+@media (hover: hover) {
+  .button:hover:not(:disabled) {
+    border-color: var(--text);
+  }
+}
+
+.mark {
+  flex: none;
+  width: 1.5em;
+  height: 1.5em;
+  stroke: var(--ink);
+  stroke-width: 1.5;
+  stroke-linejoin: round;
+}
+.mark[data-player='1'] { fill: var(--player-1); }
+.mark[data-player='2'] { fill: var(--player-2); }
+.mark[data-player='3'] { fill: var(--player-3); }
+.mark[data-player='4'] { fill: var(--player-4); }
+
+.icon {
+  display: block;
+  width: 1.5rem;
+  height: 1.5rem;
+  margin: auto;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.5;
+  stroke-linecap: square;
+}

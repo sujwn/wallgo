@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#d8d6cf" />
+    <!-- Whoever chose the dark theme gets it from the start, without a flash of light. -->
+    <script>
+      try {
+        if (JSON.parse(localStorage['wallgo.settings']).theme === 'dark') {
+          document.documentElement.dataset.theme = 'dark';
+          document.querySelector('meta[name="theme-color"]').content = '#1e2430';
+        }
+      } catch {}
+    </script>
+    <link rel="icon" href="/favicon.ico" sizes="32x32" />
+    <link rel="icon" href="/favicon-16x16.png" type="image/png" sizes="16x16" />
+    <link rel="icon" href="/favicon-32x32.png" type="image/png" sizes="32x32" />
+    <link rel="icon" href="/favicon-48x48.png" type="image/png" sizes="48x48" />
+    <link rel="icon" href="/wallgo-logo.svg" type="image/svg+xml" sizes="any" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <link rel="manifest" href="/site.webmanifest" />
+    <link rel="preload" href="/fonts/sunghyun-500.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="preload" href="/fonts/sunghyun-700.woff2" as="font" type="font/woff2" crossorigin />
+    <title>The WallGo</title>
+    <!-- Written here, so that it shows before anything else has loaded. main.ts takes it away. -->
+    <style>
+      #splash {
+        position: fixed;
+        inset: 0;
+        z-index: 1;
+        display: grid;
+        place-content: center;
+        justify-items: center;
+        background: #d8d6cf;
+        color: #1e2430;
+        font: 700 2.5rem/1.2 'WallGo Sans', system-ui, sans-serif;
+        transition: opacity 240ms;
+      }
+      #splash.done { opacity: 0; }
+      #splash img { width: 6rem; height: 6rem; }
+      #splash p { margin: 1rem 0 2rem; }
+      #splash div { display: flex; gap: 0.5rem; }
+      /* Four walls, built one after the other. */
+      #splash i {
+        width: 2.5rem;
+        height: 0.5rem;
+        border-radius: 2px;
+        background: #bab7ad;
+        overflow: hidden;
+      }
+      [data-theme='dark'] #splash { background: #1e2430; color: #edeae3; }
+      [data-theme='dark'] #splash i { background: #3a4356; }
+      #splash i::before {
+        content: '';
+        display: block;
+        height: 100%;
+        background: var(--own);
+        transform-origin: left;
+        animation: build 1.6s calc(var(--turn) * 200ms) infinite both;
+      }
+      @keyframes build {
+        0% { transform: scaleX(0); }
+        15%, 75% { transform: none; opacity: 1; }
+        90%, 100% { transform: none; opacity: 0; }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        #splash { transition: none; }
+        #splash i::before { animation: none; }
+      }
+    </style>
+  </head>
+  <body>
+    <div id="splash" role="progressbar" aria-label="The WallGo">
+      <img src="/wallgo-logo.svg" alt="" width="96" height="96" />
+      <p>The WallGo</p>
+      <div>
+        <i style="--turn: 0; --own: #d5453b"></i>
+        <i style="--turn: 1; --own: #2f6fde"></i>
+        <i style="--turn: 2; --own: #2e9e6b"></i>
+        <i style="--turn: 3; --own: #e3b23c"></i>
+      </div>
+    </div>
+    <div id="app" inert></div>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

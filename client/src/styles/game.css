@@ -1,0 +1,704 @@
+/*
+ * Phones and portrait tablets: players and the hint above, buttons below. Both
+ * parts get the same room, so the board sits in the middle of the screen.
+ */
+.game {
+  display: grid;
+  grid-template-rows: minmax(auto, 1fr) minmax(0, 100vw) minmax(auto, 1fr);
+  height: 100dvh;
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+}
+
+.above {
+  display: grid;
+  align-content: space-between;
+  min-width: 0;
+}
+
+.stage {
+  position: relative;
+  min-width: 0;
+  min-height: 0;
+}
+
+.stage canvas {
+  position: absolute;
+  inset: 0;
+  touch-action: manipulation;
+}
+
+/* The board in HTML, lying exactly over the 3D one. Pointers pass through it. */
+.grid {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  grid-template-rows: repeat(var(--size), var(--cell));
+  place-content: center;
+  pointer-events: none;
+}
+
+.grid [role='row'] {
+  display: grid;
+  grid-template-columns: repeat(var(--size), var(--cell));
+}
+
+.grid button {
+  margin: calc(var(--cell) * 0.08);
+  padding: 0;
+  border: 0;
+  background: none;
+}
+
+.grid button:focus-visible {
+  outline: none;
+}
+
+/* Two tones, so it shows on every board and on every player colour. */
+[data-input='keyboard'] .grid button:focus-visible {
+  outline: var(--focus-stroke) solid var(--ink);
+  outline-offset: 0;
+  box-shadow: inset 0 0 0 var(--focus-stroke) var(--paper);
+}
+
+/* On a screen one tone is enough, as rounded as the lit cells. */
+:is([data-board='basic'], [data-board='white'], [data-board='black'])[data-input='keyboard'] .grid button:focus-visible {
+  outline-color: var(--edge);
+  border-radius: calc(var(--cell) * 0.1);
+  box-shadow: none;
+}
+
+.players {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: var(--space-16);
+  padding: var(--space-12) var(--space-16) 0;
+}
+
+.player {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  column-gap: var(--space-8);
+  color: var(--text-quiet);
+}
+
+.player.active,
+.player.won {
+  color: var(--text);
+}
+
+.label {
+  display: flex;
+  align-items: center;
+  gap: var(--space-8);
+  min-width: 0;
+}
+
+.break-left {
+  flex: none;
+}
+
+.hammer {
+  display: block;
+  width: 1.25em;
+  height: 1.25em;
+  fill: currentColor;
+}
+
+.name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* With little room, up to two lines, as the end of a guest's name is what tells them apart. */
+.players .name {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-height: var(--leading-tight);
+  white-space: normal;
+}
+
+.score,
+.time {
+  font-variant-numeric: tabular-nums;
+}
+
+.score {
+  font-size: var(--text-28);
+  font-weight: var(--weight-strong);
+  line-height: var(--leading-tight);
+}
+
+.track {
+  grid-column: 1 / -1;
+  height: var(--space-4);
+  background: var(--line);
+  visibility: hidden;
+}
+
+.time {
+  grid-column: 1 / -1;
+  grid-row: 3;
+  min-height: 1lh;
+  justify-self: end;
+  font-size: var(--text-14);
+}
+
+.active .track {
+  visibility: visible;
+}
+
+.bar {
+  display: block;
+  height: 100%;
+  background: var(--text);
+  transform-origin: left;
+}
+
+.hurry .time {
+  color: var(--text);
+  font-size: var(--text-16);
+  font-weight: var(--weight-strong);
+}
+
+/* Narrow screens. With three or four players, the name goes under the stone and score. */
+@media (max-width: 600px) and (orientation: portrait) {
+  .name {
+    font-size: var(--text-14);
+  }
+
+  /* Leaves room for the longest guest name beside three digits. */
+  .players {
+    gap: var(--space-8);
+  }
+  .players .score {
+    font-size: var(--text-20);
+  }
+
+  .players:is([data-count='3'], [data-count='4']) {
+    .player {
+      grid-template-columns: auto minmax(0, 1fr) auto;
+      align-content: start;
+      gap: var(--space-4);
+    }
+    .label {
+      display: contents;
+    }
+    .name {
+      grid-area: 2 / 1 / 3 / -1;
+    }
+    .break-left {
+      grid-area: 1 / 2;
+      font-size: var(--text-14);
+    }
+    .score {
+      grid-area: 1 / 3;
+    }
+    .track {
+      grid-row: 3;
+    }
+    .time {
+      grid-row: 4;
+    }
+  }
+}
+
+/* One row of buttons. Cancel stretches between pause and undo. */
+.tools {
+  display: grid;
+  grid-auto-flow: column;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: var(--space-8);
+}
+
+.tool {
+  width: var(--target);
+  padding: 0;
+  border-color: transparent;
+}
+
+.cancel:disabled {
+  visibility: hidden;
+}
+
+.dock,
+.result {
+  display: grid;
+  gap: var(--space-12);
+  width: 100%;
+  max-width: 30rem;
+  margin: 0 auto;
+  padding: 0 var(--space-16) var(--space-16);
+}
+
+.dock {
+  align-self: end;
+  padding-top: var(--space-12);
+}
+
+/* Always as tall as its longest text, so the board never moves during a turn. */
+.prompt {
+  display: grid;
+  align-content: end;
+  min-height: 3lh;
+  padding: 0 var(--space-16) var(--space-12);
+}
+
+.hint {
+  text-align: center;
+  text-wrap: balance;
+}
+
+/* Who won, where the hint was. */
+.verdict {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-8);
+  font-size: var(--text-20);
+  line-height: var(--leading-tight);
+  text-wrap: balance;
+}
+
+.verdict[hidden] {
+  display: none;
+}
+
+.crown {
+  flex: none;
+  width: 1.2em;
+  height: 1.2em;
+  fill: currentColor;
+}
+
+/* Cancel, or what else there is to do with the turn. */
+.choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-8);
+}
+
+.choices .button {
+  flex: 1 1 auto;
+  padding-inline: var(--space-8);
+}
+
+.break {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-8);
+}
+
+.break[hidden] {
+  display: none;
+}
+
+.break .hammer {
+  flex: none;
+}
+
+.actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--space-12);
+}
+
+.actions > :only-child {
+  grid-column: 1 / -1;
+}
+
+.actions .button {
+  padding-inline: var(--space-8);
+}
+
+/* The ways out are icons, so that the rematch gets the room. */
+.actions.after {
+  display: flex;
+}
+
+.actions.after .primary {
+  flex: 1;
+}
+
+.square {
+  width: var(--target);
+}
+
+.result {
+  max-width: none;
+  padding: var(--space-24) max(var(--space-16), calc(50% - 13rem));
+  background: var(--panel);
+}
+
+.result:focus {
+  outline: none;
+}
+
+.result table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.result th,
+.result td {
+  padding: var(--space-8) 0 var(--space-8) var(--space-12);
+  border-top: var(--stroke) solid var(--line);
+  font-weight: var(--weight-text);
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Four rows leave little room for the board on a phone. */
+.result tbody tr:nth-last-child(n + 3) :is(th, td),
+.result tbody tr:nth-last-child(n + 3) ~ tr :is(th, td) {
+  padding-block: var(--space-4);
+}
+
+.result thead th {
+  border-top: 0;
+  font-size: var(--text-14);
+  vertical-align: bottom;
+}
+
+.result th:first-child {
+  padding-left: 0;
+  text-align: left;
+}
+
+.result td {
+  font-size: var(--text-20);
+}
+
+.result td:nth-child(2) {
+  font-weight: var(--weight-strong);
+}
+
+.who {
+  display: flex;
+  white-space: nowrap;
+  align-items: center;
+  gap: var(--space-8);
+}
+
+/* Wide screens: everything in one column on the left, the board on the right. */
+@media (min-aspect-ratio: 1/1) and (min-width: 700px) and (min-height: 501px) {
+  .game {
+    grid-template: auto minmax(0, 1fr) / var(--side-width) minmax(0, 1fr);
+  }
+
+  .stage {
+    grid-area: 1 / 2 / -1 / 3;
+  }
+
+  .above {
+    align-content: start;
+    gap: var(--space-32);
+  }
+
+  .players {
+    grid-auto-flow: row;
+    gap: var(--space-24);
+    padding: var(--space-32) 0 0 var(--space-32);
+  }
+
+  .player {
+    font-size: var(--text-20);
+  }
+
+  .score {
+    font-size: var(--text-40);
+  }
+
+  .dock,
+  .result {
+    align-self: end;
+    padding: var(--space-24) 0 var(--space-32) var(--space-32);
+  }
+
+  /* What to do with the turn has a row to itself, above the tools. */
+  .tools {
+    grid-template-columns: repeat(3, auto) minmax(0, 1fr);
+  }
+  .choices {
+    grid-area: 1 / 1 / 2 / -1;
+  }
+  /* The icon, not its invisible border, lines up with the text above. */
+  .tool {
+    grid-row: 2;
+    translate: calc(var(--space-12) * -1);
+  }
+
+  .prompt {
+    align-content: start;
+    padding: 0 0 0 var(--space-32);
+  }
+
+  .hint {
+    text-align: left;
+    text-wrap: wrap;
+  }
+  .verdict {
+    justify-content: start;
+    font-size: var(--text-28);
+  }
+
+  .result {
+    margin: 0 0 var(--space-32) var(--space-32);
+    padding: var(--space-16);
+    width: auto;
+  }
+}
+
+/*
+ * Little height, upright or sideways: everything around the board is packed closer.
+ * The first half is a small phone with the browser's bars in view.
+ */
+@media (max-width: 600px) and (min-aspect-ratio: 4/7) and (orientation: portrait), (max-height: 500px) and (orientation: landscape) {
+  .score {
+    font-size: var(--text-20);
+  }
+  .hurry .time {
+    font-size: var(--text-14);
+  }
+  /* The clock sits at the end of its bar instead of below it. */
+  .players:not([data-count='3'], [data-count='4']) {
+    .track {
+      grid-area: 2 / 1 / 3 / 3;
+      align-self: center;
+    }
+    .time {
+      grid-area: 2 / 3;
+    }
+  }
+  .players {
+    padding-top: var(--space-8);
+  }
+
+  .hint {
+    font-size: var(--text-14);
+  }
+  .prompt {
+    min-height: calc(2 * 1.45 * var(--text-14));
+    padding-bottom: var(--space-4);
+  }
+  .dock {
+    padding-block: var(--space-4) var(--space-8);
+  }
+
+  /* The players and their cells are in view already, next to the board. */
+  .result {
+    position: relative;
+    gap: var(--space-12);
+    padding-block: var(--space-12);
+  }
+  .result table {
+    position: absolute;
+    width: 1px;
+    clip-path: inset(50%);
+  }
+}
+
+@media (max-width: 600px) and (min-aspect-ratio: 4/7) and (orientation: portrait) {
+  /* Two things to do with the turn still take one row, so the board keeps its size. */
+  .choices:has(.pass:not([hidden])) {
+    flex-wrap: nowrap;
+
+    .button {
+      flex: 1 1 0;
+      padding: var(--space-4);
+      font-size: var(--text-14);
+    }
+  }
+  .dock {
+    padding-inline: var(--space-8);
+  }
+}
+
+/* A phone on its side: the board in the middle, the players on the left, the turn on the right. */
+@media (max-height: 500px) and (orientation: landscape) {
+  .game {
+    grid-template: minmax(0, 1fr) auto / minmax(9.5rem, 1fr) minmax(0, 100dvh) minmax(9.5rem, 1fr);
+  }
+
+  .above {
+    display: contents;
+  }
+
+  /* No wider than the board, as the players' names show through beside it. */
+  .game .band ol {
+    width: 100dvh;
+    font-size: var(--text-14);
+  }
+
+  .players {
+    grid-area: 1 / 1 / -1 / 2;
+    grid-auto-flow: row;
+    align-content: start;
+    gap: var(--space-4);
+    padding: var(--space-8) var(--space-4) 0 var(--space-8);
+  }
+  /* The last column always has room for the clock, so names keep their width. */
+  .player {
+    grid-template-columns: auto minmax(0, 1fr) minmax(2rem, auto);
+  }
+  .players[data-count] .track {
+    grid-area: 2 / 1 / 3 / 3;
+    align-self: center;
+  }
+  .players[data-count] .time {
+    grid-area: 2 / 3;
+  }
+  .player,
+  .label {
+    column-gap: var(--space-4);
+  }
+  .player .mark {
+    width: 1.125rem;
+  }
+  .label {
+    font-size: var(--text-14);
+  }
+  .score {
+    text-align: right;
+  }
+
+  .stage {
+    grid-area: 1 / 2 / -1 / 3;
+  }
+
+  .prompt {
+    grid-area: 1 / 3;
+    align-content: start;
+    padding: var(--space-12) var(--space-12) 0;
+  }
+  .hint {
+    text-align: left;
+    text-wrap: wrap;
+  }
+  .verdict {
+    justify-content: start;
+    text-wrap: wrap;
+  }
+
+  /* Undo and redo in the corner, under the thumb, and what else there is to do above them. */
+  .dock {
+    grid-area: 2 / 3;
+    min-width: 0;
+    padding-inline: var(--space-4);
+  }
+  .tools {
+    grid-auto-flow: row;
+    grid-template-columns: repeat(3, auto);
+    justify-content: space-between;
+    gap: var(--space-8) 0;
+  }
+  .choices {
+    grid-area: 1 / 1 / 2 / -1;
+    padding-inline: var(--space-8);
+  }
+
+  .result {
+    grid-area: 2 / 3;
+    padding: var(--space-12);
+    font-size: var(--text-14);
+  }
+  /* The rematch below the icons, which share a row. */
+  .actions.after {
+    flex-wrap: wrap;
+    gap: var(--space-8);
+  }
+  .actions .square {
+    flex: 1;
+  }
+  .actions.after .primary {
+    flex: 1 0 100%;
+    font-size: var(--text-16);
+  }
+}
+
+/* Before a new game: a see-through band across the board between two walls in your colour. */
+.opening {
+  position: fixed;
+  inset: 0;
+  z-index: 1;
+  display: grid;
+  align-content: center;
+  background: color-mix(in srgb, var(--background) 45%, transparent);
+  transition: opacity var(--motion-step);
+}
+
+.opening.done {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.band {
+  --own: var(--text);
+  position: relative;
+  display: grid;
+  justify-items: center;
+  gap: var(--space-8);
+  padding: var(--space-32) var(--space-16);
+  /* Clear enough to see the board, dense enough to read on every board style. */
+  background: color-mix(in srgb, var(--background) 60%, transparent);
+  text-align: center;
+  font-size: var(--text-20);
+}
+
+.band::before,
+.band::after {
+  content: '';
+  position: absolute;
+  inset: 0 0 auto;
+  height: var(--space-8);
+  background: var(--own);
+  transform-origin: left;
+  animation: build-wall calc(var(--motion-slam) * 2) ease-out;
+}
+
+.band::after {
+  inset: auto 0 0;
+  transform-origin: right;
+}
+
+@keyframes build-wall {
+  from {
+    transform: scaleX(0);
+  }
+}
+
+.band > .mark {
+  width: 5rem;
+  height: 5rem;
+}
+
+.band .title {
+  font-size: var(--text-40);
+  font-weight: var(--weight-strong);
+  line-height: var(--leading-tight);
+}
+
+.band ol {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: var(--space-8);
+  width: min(100%, 34rem);
+  margin-top: var(--space-16);
+  font-size: var(--text-16);
+}
+
+.band li {
+  display: grid;
+  justify-items: center;
+}
+
+.band li .mark {
+  width: 3rem;
+  height: 3rem;
+  margin-bottom: var(--space-8);
+}

@@ -1,0 +1,37 @@
+{
+  "name": "wallgo",
+  "version": "0.1.0",
+  "private": true,
+  "license": "MIT",
+  "type": "module",
+  "engines": {
+    "node": ">=22.18"
+  },
+  "scripts": {
+    "dev": "vite client",
+    "build": "vite build client",
+    "preview": "vite preview client",
+    "test": "node scripts/vitest.mjs run",
+    "test:watch": "node scripts/vitest.mjs",
+    "typecheck": "tsc -p shared/tsconfig.json && tsc -p shared/test/tsconfig.json && tsc -p client/tsconfig.json && tsc -p client/test/tsconfig.json && tsc -p server/tsconfig.json && tsc -p server/test/tsconfig.json",
+    "arena": "node scripts/arena.mjs",
+    "screenshots": "node scripts/screenshots.mjs",
+    "fonts": "node scripts/fonts.mjs",
+    "start": "node server/src/index.ts"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "@types/three": "^0.188.0",
+    "@types/ws": "^8.18.2",
+    "axe-core": "^4.14.1",
+    "playwright-core": "^1.66.1",
+    "subset-font": "^2.10.0",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.6",
+    "vitest": "^5.1.2"
+  },
+  "dependencies": {
+    "three": "^0.188.0",
+    "ws": "^8.23.4"
+  }
+}

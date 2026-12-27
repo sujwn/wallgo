@@ -1,0 +1,393 @@
+/* Choices, switches and dialogs. */
+fieldset {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+legend {
+  margin-bottom: var(--space-8);
+  padding: 0;
+  color: var(--text-quiet);
+}
+
+.options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-8);
+}
+
+/* Many options go two by two, never three and one. */
+.options:has(> :nth-child(4)) {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+}
+
+.options:has(> :nth-child(4)) > :nth-child(odd):last-child {
+  grid-column: 1 / -1;
+}
+
+.option {
+  position: relative;
+  flex: 1 1 auto;
+}
+
+/* The real control covers its label, so it can be clicked, focused and read out as usual. */
+.option input,
+.toggle input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.face {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-8);
+  min-height: var(--target);
+  padding: var(--space-8) var(--space-12);
+  border: var(--stroke) solid var(--line);
+  border-radius: var(--radius);
+}
+
+/* The places in the turn order fit in one row, and Random goes below them if there is no room beside. */
+.options:has(#side-random) {
+  display: flex;
+}
+
+.face .icon {
+  flex: none;
+  margin: 0;
+  stroke-width: 2;
+  stroke-linecap: round;
+}
+
+.option input:checked + .face {
+  border-color: var(--text);
+  background: var(--text);
+  color: var(--background);
+  font-weight: var(--weight-strong);
+}
+
+.option input:focus-visible + .face,
+.toggle input:focus-visible ~ .track-switch {
+  outline: var(--focus-stroke) solid var(--focus);
+  outline-offset: var(--focus-stroke);
+}
+
+.toggle {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-16);
+  min-height: var(--target);
+}
+
+/* A wall sliding along its groove. */
+.track-switch {
+  flex: none;
+  width: var(--space-48);
+  height: var(--space-24);
+  padding: var(--space-4);
+  border: var(--stroke) solid var(--text-quiet);
+  border-radius: var(--radius);
+}
+
+.track-switch::before {
+  content: '';
+  display: block;
+  width: 45%;
+  height: 100%;
+  background: var(--text-quiet);
+  transition: translate var(--motion-step);
+}
+
+.toggle input:checked ~ .track-switch {
+  border-color: var(--text);
+}
+
+.toggle input:checked ~ .track-switch::before {
+  background: var(--text);
+  translate: 122%;
+}
+
+.dialog {
+  width: min(var(--dialog-width), 100vw - 2 * var(--space-16));
+  max-width: none;
+  max-height: calc(100dvh - 2 * var(--space-16));
+  padding: var(--space-24);
+  border: var(--stroke) solid var(--line);
+  border-radius: var(--radius);
+  background: var(--panel);
+  color: var(--text);
+}
+
+.dialog[open] {
+  display: grid;
+  gap: var(--space-24);
+}
+
+.dialog::backdrop {
+  background: var(--ink);
+  opacity: 0.6;
+}
+
+.dialog h2 {
+  font-size: var(--text-28);
+  line-height: var(--leading-tight);
+}
+
+.dialog.narrow {
+  gap: var(--space-12);
+  width: min(var(--side-width), 100vw - 2 * var(--space-16));
+}
+
+/* As tall as it may be on every tab, so that nothing jumps when changing between them. */
+.help[open] {
+  grid-template-rows: auto auto minmax(0, 1fr) auto;
+  height: 44rem;
+}
+
+.tabs {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+}
+
+/* The open tab stands on a wall. */
+.tab {
+  min-height: var(--target);
+  padding: var(--space-8);
+  border: 0;
+  border-bottom: var(--space-4) solid var(--line);
+  background: none;
+  color: var(--text-quiet);
+  font: inherit;
+  cursor: pointer;
+}
+
+.tab[aria-selected='true'] {
+  border-color: var(--text);
+  color: var(--text);
+  font-weight: var(--weight-strong);
+}
+
+kbd {
+  padding: 0.1em 0.35em;
+  border-radius: var(--radius);
+  background: color-mix(in srgb, var(--text) 14%, transparent);
+  font: inherit;
+  font-weight: var(--weight-strong);
+  white-space: nowrap;
+}
+
+.help .scroll {
+  display: grid;
+  align-content: start;
+  gap: var(--space-24);
+  overflow-y: auto;
+  padding-right: var(--space-12);
+}
+
+.help section {
+  display: grid;
+  gap: var(--space-8);
+}
+
+.help h3 {
+  font-size: var(--text-20);
+  line-height: var(--leading-tight);
+}
+
+.help dl {
+  display: grid;
+  grid-template-columns: fit-content(11rem) minmax(0, 1fr);
+  gap: var(--space-4) var(--space-16);
+}
+
+.help dt {
+  font-weight: var(--weight-strong);
+}
+
+.picture {
+  width: 100%;
+  max-width: var(--side-width);
+  margin-block: var(--space-8);
+}
+
+.picture .groove { fill: var(--groove); }
+.picture .tile { fill: var(--tile); }
+.picture .reach { fill: color-mix(in srgb, var(--player-1) var(--reach-share), var(--pale)); }
+.picture .one { --own: var(--player-1); }
+.picture .two { --own: var(--player-2); }
+.picture .held { fill: color-mix(in srgb, var(--own) var(--held-share), var(--held-on)); }
+.picture .piece {
+  fill: var(--own);
+  stroke: var(--edge);
+  stroke-width: calc(var(--outline) * 55);
+}
+/* The sides of a piece away from the light and towards it, and the lamp in it. */
+.picture .shade { fill: color-mix(in srgb, var(--own), var(--ink) 45%); }
+.picture .lit { fill: color-mix(in srgb, var(--own), white 50%); }
+.picture .face { fill: var(--own); }
+.picture .shine { fill: white; }
+
+@media (max-width: 480px) {
+  .dialog {
+    padding: var(--space-16);
+  }
+  .help dl {
+    grid-template-columns: 1fr;
+  }
+  .help dd {
+    margin-bottom: var(--space-8);
+  }
+}
+
+.field {
+  width: 100%;
+  min-height: var(--target);
+  padding: var(--space-8) var(--space-12);
+  border: var(--stroke) solid var(--text-quiet);
+  border-radius: var(--radius);
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-size: var(--text-20);
+}
+
+.quiet {
+  color: var(--text-quiet);
+}
+
+.profile {
+  display: grid;
+  gap: var(--space-24);
+}
+
+.profile .part {
+  display: grid;
+  align-content: start;
+  gap: var(--space-8);
+}
+
+/* A picture goes above its label, three in a row. */
+.options:has(.picture) {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.face:has(.picture) {
+  flex-direction: column;
+  padding: var(--space-8) var(--space-4);
+}
+
+.face .picture {
+  width: min(3.5rem, 100%);
+  margin: 0;
+  border-radius: var(--radius);
+}
+
+.random {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+
+/* Little height: less air, and Close stays in reach, below a line that shows there is more to scroll to. */
+@media (max-width: 600px) and (min-aspect-ratio: 4/7) and (orientation: portrait), (max-height: 500px) and (orientation: landscape) {
+  .dialog {
+    scroll-padding-bottom: calc(var(--target) + var(--space-32));
+  }
+  .dialog[open] {
+    gap: var(--space-16);
+  }
+  .profile {
+    gap: var(--space-12);
+  }
+  .face .picture {
+    width: 1.75rem;
+  }
+  .face:has(.picture) {
+    gap: var(--space-4);
+    padding-block: var(--space-4);
+  }
+  #close-settings {
+    position: sticky;
+    bottom: 0;
+    /* Covers the padding below, and draws the line above. */
+    box-shadow: 0 var(--space-16) var(--panel), 0 calc(-1 * var(--space-12)) var(--panel), 0 calc(-1 * var(--space-12) - var(--stroke)) var(--line);
+  }
+}
+
+/* A phone on its side: even less, and the short menus go two by two. */
+@media (max-height: 500px) and (orientation: landscape) {
+  .dialog {
+    max-height: calc(100dvh - 2 * var(--space-8));
+    padding: var(--space-16);
+  }
+  .dialog[open],
+  .help .scroll {
+    gap: var(--space-12);
+  }
+  .dialog h2 {
+    font-size: var(--text-20);
+  }
+  .help h3 {
+    font-size: var(--text-16);
+  }
+  /* The tabs move up beside the title, which leaves more room for the text. */
+  .help[open] {
+    grid-template: auto minmax(0, 1fr) auto / auto minmax(0, 1fr);
+    gap: var(--space-8) var(--space-24);
+  }
+  .help h2 {
+    align-self: center;
+  }
+  .help > :nth-child(n + 3) {
+    grid-column: 1 / -1;
+  }
+  .profile {
+    grid-template-columns: 5fr 6fr;
+    gap: var(--space-12) var(--space-16);
+  }
+  .profile .part,
+  .profile legend {
+    gap: var(--space-4);
+    margin-bottom: 0;
+  }
+  .profile .options {
+    margin-top: var(--space-4);
+  }
+  .profile .face .picture {
+    width: 1.5rem;
+  }
+  /* The board styles on the right, the buttons under the name. */
+  .profile .part:nth-child(2) {
+    grid-area: 1 / 2 / span 2;
+  }
+  .profile .actions {
+    align-self: end;
+  }
+  .dialog.narrow {
+    width: min(var(--dialog-width), 100vw - 2 * var(--space-16));
+  }
+  .dialog.narrow:has(> .button) {
+    grid-template-columns: 1fr 1fr;
+
+    h2,
+    p,
+    #restart ~ .danger {
+      grid-column: 1 / -1;
+    }
+  }
+}

@@ -1,0 +1,6 @@
+{
+  // No DOM and no Node types: this is what keeps the rules engine pure.
+  "extends": "../tsconfig.base.json",
+  "compilerOptions": { "lib": ["ES2023"], "types": [] },
+  "include": ["src"]
+}
